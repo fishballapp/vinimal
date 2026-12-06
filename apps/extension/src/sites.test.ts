@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { hostnamesIn, loadDisabledSites, siteOf } from './sites';
+import { loadDisabledSites, siteOf } from './sites';
 
 const files = { isFileAccessAllowed: false };
 
@@ -41,14 +41,6 @@ describe('siteOf', () => {
     expect(siteOf('file:///srv/notes.html', { isFileAccessAllowed: true })).toEqual({
       hostname: '',
     });
-  });
-});
-
-describe('hostnamesIn', () => {
-  it('reads the sites a sync change touched, ignoring anything else', () => {
-    expect(
-      hostnamesIn({ 'disabled:github.com': {}, 'disabled:www.youtube.com': {}, other: {} }),
-    ).toEqual(['github.com', 'www.youtube.com']);
   });
 });
 

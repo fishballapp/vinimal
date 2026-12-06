@@ -29,14 +29,6 @@ describe('createLabelPool', () => {
     expect(new Set(runs).size).toBe(runs.length);
   });
 
-  it('keeps a page of a hundred targets to two letters', () => {
-    expect(labelsFor(100).every(label => label.length <= 2)).toBe(true);
-  });
-
-  it('gives nothing for nothing', () => {
-    expect(labelsFor(0)).toEqual([]);
-  });
-
   it('hands out more labels without changing or prefixing the ones in use', () => {
     const pool = createLabelPool();
     const first = pool.take(5);

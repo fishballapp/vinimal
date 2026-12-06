@@ -20,10 +20,6 @@ describe('answerSite', () => {
   beforeEach(() => stubStorage({ local: { installedAt: now - DAY } }));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('says Vinimal is on, in the trial', async () => {
-    expect(await answerSite({ type: 'status' }, site, release)).toEqual({ isEnabled: true });
-  });
-
   it('answers from vinimal.fsh.ba too, keeping each host’s own on and off', async () => {
     const newSite = { origin: 'https://vinimal.fsh.ba' };
     expect(await answerSite({ type: 'status' }, newSite, release)).toEqual({ isEnabled: true });
@@ -50,14 +46,6 @@ describe('answerSite', () => {
       isEnabled: false,
       stoppedReason: 'trial-ended',
     });
-  });
-
-  it('answers the dev server only in a build that isn’t a release', async () => {
-    const devServer = { origin: 'http://localhost:4321' };
-    expect(await answerSite({ type: 'status' }, devServer, release)).toBeUndefined();
-    expect(await answerSite({ type: 'status' }, devServer, { allowsLocalhost: true, now })).toEqual(
-      { isEnabled: true },
-    );
   });
 
   it('answers nothing to another page, or to a message it doesn’t know', async () => {

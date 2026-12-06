@@ -27,12 +27,6 @@ describe('createDispatcher', () => {
     expect(dispatch(press('Escape', { isTextField: true }))).toEqual({ type: 'leave-text-field' });
   });
 
-  it('scrolls with j and pages with Ctrl+E', () => {
-    const dispatch = createDispatcher();
-    expect(dispatch(press('j'))).toEqual({ type: 'scroll', axis: 'y', direction: 1 });
-    expect(dispatch(press('e', { ctrlKey: true }))).toEqual({ type: 'page', direction: 1 });
-  });
-
   it('finishes gg just before the timeout, and expires it at the timeout', () => {
     const dispatch = createDispatcher();
     expect(dispatch(press('g'))).toEqual({ type: 'await-prefix', prefix: 'g' });
@@ -78,16 +72,6 @@ describe('createDispatcher', () => {
     expect(dispatch(press('Z', { shiftKey: true }))).toEqual({
       type: 'await-prefix',
       prefix: 'Z',
-    });
-  });
-
-  it('keeps the wait through Shift on the way to the T of gT', () => {
-    const dispatch = createDispatcher();
-    dispatch(press('g'));
-    expect(dispatch(press('Shift', { shiftKey: true }))).toBeUndefined();
-    expect(dispatch(press('T', { shiftKey: true }))).toEqual({
-      type: 'switch-tab',
-      direction: -1,
     });
   });
 

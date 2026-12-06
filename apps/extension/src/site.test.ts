@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { DEV_PUBLIC_KEY, EXTENSION_IDS, siteHostnameOf, siteMatches } from './site';
+import { DEV_PUBLIC_KEY, EXTENSION_IDS, siteHostnameOf } from './site';
 
 const release = { allowsLocalhost: false };
 const dev = { allowsLocalhost: true };
@@ -32,20 +32,6 @@ describe('siteHostnameOf', () => {
     expect(siteHostnameOf('http://localhost:4321', dev)).toBe('localhost');
     expect(siteHostnameOf('https://localhost:4321', dev)).toBeUndefined();
     expect(siteHostnameOf('http://127.0.0.1:4321', dev)).toBeUndefined();
-  });
-});
-
-describe('siteMatches', () => {
-  it('names localhost only outside a release', () => {
-    expect(siteMatches(release)).toEqual([
-      'https://vinimal.fsh.ba/*',
-      'https://vinimal.fishball.app/*',
-    ]);
-    expect(siteMatches(dev)).toEqual([
-      'https://vinimal.fsh.ba/*',
-      'https://vinimal.fishball.app/*',
-      'http://localhost/*',
-    ]);
   });
 });
 

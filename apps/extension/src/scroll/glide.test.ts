@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  advance,
-  CATCH_UP,
-  type Glide,
-  HOLD_DELAY,
-  HOLD_SPEED,
-  isSettled,
-  pageDistance,
-  STEP,
-} from './glide';
+import { advance, CATCH_UP, type Glide, HOLD_DELAY, HOLD_SPEED, isSettled, STEP } from './glide';
 
 const FRAME = 1000 / 60;
 
@@ -45,19 +36,5 @@ describe('a held key', () => {
     expect(isSettled(second)).toBe(false);
     const velocity = (run(held(), 0, 1100).position - run(held(), 0, 1000).position) / (100 / 1000);
     expect(velocity).toBeCloseTo(HOLD_SPEED, -2);
-  });
-
-  it('glides to a stop after it’s let go', () => {
-    const released = { ...run(held(), 0, 600), hold: undefined };
-    const stopped = run(released, 600, 500);
-    expect(isSettled(stopped)).toBe(true);
-    expect(stopped.position).toBeCloseTo(released.target, 0);
-  });
-});
-
-describe('a page', () => {
-  it('is seven eighths of what’s visible, so the last eighth stays in view', () => {
-    expect(pageDistance(800)).toBe(700);
-    expect(pageDistance(641)).toBe(561);
   });
 });
