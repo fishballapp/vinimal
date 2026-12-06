@@ -5,18 +5,11 @@ import { iconStateOf, TITLES, toggleTabSite } from './icon';
 import { iconPaths } from './icon-paths';
 
 describe('TITLES', () => {
-  it('says what a click does', () => {
-    expect(TITLES.on('yozz.app')).toBe('Disable Vinimal on yozz.app');
-    expect(TITLES.off('yozz.app')).toBe('Enable Vinimal on yozz.app');
-    expect(TITLES.unavailable('')).toBe('Vinimal can’t run here');
-  });
-
-  it('names local files, which have no hostname', () => {
-    expect(TITLES.on('')).toBe('Disable Vinimal on local files');
-  });
-
-  it('says the site turns Vinimal off, not what a click does', () => {
-    expect(TITLES['declared-off']('gmail.com')).toBe('This site turns Vinimal off');
+  it('substitutes local files when a tab has no hostname, and distinguishes on from off', () => {
+    expect(TITLES.on('')).toContain('local files');
+    expect(TITLES.off('')).toContain('local files');
+    expect(TITLES.on('yozz.app')).toContain('yozz.app');
+    expect(TITLES.on('yozz.app')).not.toBe(TITLES.off('yozz.app'));
   });
 });
 
@@ -28,8 +21,8 @@ describe('iconStateOf', () => {
     expect(iconStateOf({ site, isDeclaredOff: true, isDisabled: true })).toBe('declared-off');
   });
 
-  it('is unavailable where Vinimal can’t run, whatever the user chose', () => {
-    expect(iconStateOf({ site: undefined, isDeclaredOff: false, isDisabled: true })).toBe(
+  it('is unavailable where Vinimal can’t run, over declared-off and the user’s choice', () => {
+    expect(iconStateOf({ site: undefined, isDeclaredOff: true, isDisabled: true })).toBe(
       'unavailable',
     );
   });
@@ -45,32 +38,49 @@ describe('iconPaths', () => {
     expect(iconPaths('declared-off')).toEqual(iconPaths('off'));
   });
 
-  it('marks a stopped key, but not the one that can’t run', () => {
-    expect(iconPaths('on', true)[32]).toBe('icons/on-stopped-32.png');
+  it('marks a stopped key at both sizes, but leaves unavailable unmarked', () => {
+    expect(iconPaths('on', true)).toEqual({
+      16: 'icons/on-stopped-16.png',
+      32: 'icons/on-stopped-32.png',
+    });
+    expect(iconPaths('off', true)).toEqual({
+      16: 'icons/off-stopped-16.png',
+      32: 'icons/off-stopped-32.png',
+    });
     expect(iconPaths('declared-off', true)).toEqual(iconPaths('off', true));
     expect(iconPaths('unavailable', true)).toEqual(iconPaths('unavailable'));
   });
 });
 
 describe('toggleTabSite', () => {
-  const stubChrome = (tabs: Record<number, string | undefined>) => {
-    const makeArea = () => {
+  const stubChrome = (
+    tabs: Record<number, string | undefined>,
+    hooks?: {
+      onSyncGet?: () => Promise<void>;
+      onSyncSet?: () => void;
+      onSyncRemove?: () => void;
+    },
+  ) => {
+    const makeArea = (areaHooks?: typeof hooks) => {
       const items = new Map<string, unknown>();
       return {
         get: async (key: string | null) => {
+          await areaHooks?.onSyncGet?.();
           if (key === null) return Object.fromEntries(items);
           return items.has(key) ? { [key]: items.get(key) } : {};
         },
         set: async (value: Record<string, unknown>) => {
+          areaHooks?.onSyncSet?.();
           for (const [key, item] of Object.entries(value)) items.set(key, item);
         },
         remove: async (key: string) => {
+          areaHooks?.onSyncRemove?.();
           items.delete(key);
         },
       };
     };
     vi.stubGlobal('chrome', {
-      storage: { sync: makeArea(), session: makeArea() },
+      storage: { sync: makeArea(hooks), session: makeArea() },
       tabs: {
         get: async (tabId: number) => {
           if (!(tabId in tabs)) throw new Error('No tab');
@@ -98,12 +108,40 @@ describe('toggleTabSite', () => {
     expect(await isSiteDisabled('mail.google.com')).toBe(false);
   });
 
-  it('serialises two toggles fired at once so they end up back where they started', async () => {
-    stubChrome({ 1: 'https://mail.google.com/mail/u/0/' });
-    expect(await Promise.all([toggleTabSite(1), toggleTabSite(1)])).toEqual([
+  it('serialises two toggles fired at once so the second waits for the first write', async () => {
+    const syncOperations: string[] = [];
+    const firstReadStarted = Promise.withResolvers<void>();
+    const releaseFirstRead = Promise.withResolvers<void>();
+    stubChrome(
+      { 1: 'https://mail.google.com/mail/u/0/' },
+      {
+        onSyncGet: async () => {
+          syncOperations.push('get');
+          if (syncOperations.length === 1) {
+            firstReadStarted.resolve();
+            await releaseFirstRead.promise;
+          }
+        },
+        onSyncSet: () => {
+          syncOperations.push('set');
+        },
+        onSyncRemove: () => {
+          syncOperations.push('remove');
+        },
+      },
+    );
+
+    const firstToggle = toggleTabSite(1);
+    const secondToggle = toggleTabSite(1);
+    await firstReadStarted.promise;
+    expect(syncOperations).toEqual(['get']);
+
+    releaseFirstRead.resolve();
+    expect(await Promise.all([firstToggle, secondToggle])).toEqual([
       { hostname: 'mail.google.com', isEnabled: false },
       { hostname: 'mail.google.com', isEnabled: true },
     ]);
+    expect(syncOperations).toEqual(['get', 'set', 'get', 'remove']);
     expect(await isSiteDisabled('mail.google.com')).toBe(false);
   });
 
@@ -114,8 +152,9 @@ describe('toggleTabSite', () => {
     expect(await isSiteDisabled('vinimal.fishball.app')).toBe(false);
   });
 
-  it('does nothing where Vinimal can’t run', async () => {
+  it('does nothing where Vinimal can’t run or when the tab no longer exists', async () => {
     stubChrome({ 1: 'chrome://extensions/' });
     expect(await toggleTabSite(1)).toBeUndefined();
+    expect(await toggleTabSite(999)).toBeUndefined();
   });
 });

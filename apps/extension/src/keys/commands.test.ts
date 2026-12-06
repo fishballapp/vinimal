@@ -8,10 +8,20 @@ describe('commandFor', () => {
       axis: 'y',
       direction: 1,
     });
+    expect(commandFor({ key: 'k', ctrlKey: false })).toEqual({
+      type: 'scroll',
+      axis: 'y',
+      direction: -1,
+    });
     expect(commandFor({ key: 'h', ctrlKey: false })).toEqual({
       type: 'scroll',
       axis: 'x',
       direction: -1,
+    });
+    expect(commandFor({ key: 'l', ctrlKey: false })).toEqual({
+      type: 'scroll',
+      axis: 'x',
+      direction: 1,
     });
     expect(commandFor({ key: 'G', ctrlKey: false })).toEqual({
       type: 'jump',
@@ -100,6 +110,7 @@ describe('commandFor', () => {
 
   it('gives nothing for Ctrl with any other key, nor e and y without it', () => {
     expect(commandFor({ key: 'j', ctrlKey: true })).toBeUndefined();
+    expect(commandFor({ key: 'g', ctrlKey: true, awaiting: 'g' })).toBeUndefined();
     expect(commandFor({ key: 'e', ctrlKey: false })).toBeUndefined();
     expect(commandFor({ key: 'y', ctrlKey: false })).toBeUndefined();
   });
@@ -126,8 +137,9 @@ describe('isForThePage', () => {
     isComposing: false,
   };
 
-  it('takes a plain key outside a text field', () => {
+  it('takes a plain or shifted key outside a text field', () => {
     expect(isForThePage(plain)).toBe(false);
+    expect(isForThePage({ ...plain, key: 'G', shiftKey: true })).toBe(false);
   });
 
   it('leaves text fields, modifiers and composition to the page', () => {

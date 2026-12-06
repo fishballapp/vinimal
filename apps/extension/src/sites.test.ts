@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { hostnamesIn, siteOf } from './sites';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hostnamesIn, loadDisabledSites, siteOf } from './sites';
 
 const files = { isFileAccessAllowed: false };
 
@@ -49,5 +49,36 @@ describe('hostnamesIn', () => {
     expect(
       hostnamesIn({ 'disabled:github.com': {}, 'disabled:www.youtube.com': {}, other: {} }),
     ).toEqual(['github.com', 'www.youtube.com']);
+  });
+});
+
+describe('loadDisabledSites', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('decodes valid integer timestamps newest-first, preserving local files and skipping invalid entries', async () => {
+    const older = Temporal.Instant.from('2026-10-10T00:00:00Z').epochMilliseconds;
+    const middle = Temporal.Instant.from('2026-10-12T00:00:00Z').epochMilliseconds;
+    const newest = Temporal.Instant.from('2026-10-15T00:00:00Z').epochMilliseconds;
+    vi.stubGlobal('chrome', {
+      storage: {
+        sync: {
+          get: async () => ({
+            outlines: false,
+            'disabled:older.example': older,
+            'disabled:': middle,
+            'disabled:newest.example': newest,
+            'disabled:float.example': older + 0.5,
+            'disabled:text.example': '2026-10-15',
+            'disabled:null.example': null,
+          }),
+        },
+      },
+    });
+
+    expect(await loadDisabledSites()).toEqual([
+      { hostname: 'newest.example', disabledAt: newest },
+      { hostname: '', disabledAt: middle },
+      { hostname: 'older.example', disabledAt: older },
+    ]);
   });
 });

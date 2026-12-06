@@ -13,7 +13,7 @@ describe('createLabelPool', () => {
   });
 
   it('stays prefix-free and unique, with lengths at most one apart', () => {
-    for (const count of [1, 9, 10, 14, 40, 64, 65, 300, 700]) {
+    for (const count of [1, 13, 14, 40, 195, 196, 300, 700]) {
       const labels = labelsFor(count);
       expect(labels).toHaveLength(count);
       expect(new Set(labels).size).toBe(count);
@@ -46,20 +46,29 @@ describe('createLabelPool', () => {
     expect(new Set(pool.inUse()).size).toBe(235);
   });
 
-  it('reuses released labels, and merges them back into shorter ones', () => {
+  it('reuses released labels, merging them back across levels into shorter ones', () => {
     const pool = createLabelPool();
     const labels = pool.take(40);
     pool.release(labels.filter(label => label.length === 2));
-    expect(pool.take(1)).toHaveLength(1);
-    expect(pool.take(1)[0]).toHaveLength(1);
+    expect(pool.take(1)).toEqual(['f']);
+    expect(pool.take(1)).toEqual(['j']);
     expect(isPrefixFree(pool.inUse())).toBe(true);
+
+    const deepPool = createLabelPool();
+    const deepLabels = deepPool.take(250);
+    expect(deepLabels.some(label => label.length === 3)).toBe(true);
+    deepPool.release(deepLabels);
+    expect(deepPool.take(3)).toEqual(['f', 'j', 'd']);
   });
 
-  it('ignores labels it never handed out', () => {
+  it('ignores unknown and duplicate releases without corrupting the free pool', () => {
     const pool = createLabelPool();
     pool.take(3);
     pool.release(['zz']);
-    expect(pool.inUse()).toHaveLength(3);
+    expect(pool.inUse()).toEqual(['f', 'j', 'd']);
+
+    pool.release(['f', 'f']);
+    expect(pool.take(2)).toEqual(['f', 'k']);
   });
 });
 
@@ -71,8 +80,10 @@ describe('narrow', () => {
     expect(narrow(labels, 'fj')).toEqual({ type: 'chosen', label: 'fj' });
   });
 
-  it('narrows on a prefix and refuses a letter that matches nothing', () => {
+  it('narrows on a prefix or empty input, and refuses a letter that matches nothing', () => {
+    expect(narrow(labels, '')).toEqual({ type: 'narrowed' });
     expect(narrow(labels, 'f')).toEqual({ type: 'narrowed' });
     expect(narrow(labels, 'fk')).toEqual({ type: 'no-match' });
+    expect(narrow([], 'f')).toEqual({ type: 'no-match' });
   });
 });

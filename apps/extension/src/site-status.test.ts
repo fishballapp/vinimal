@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readSiteStatus } from './site-messages';
 import { answerSite } from './site-status';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -34,18 +35,19 @@ describe('answerSite', () => {
     expect(await answerSite({ type: 'status' }, site, release)).toEqual({ isEnabled: true });
   });
 
-  it('says it’s off where the toolbar icon switched the site off', async () => {
-    stubStorage({
-      sync: { 'disabled:vinimal.fishball.app': now - DAY },
-      local: { installedAt: now - DAY },
-    });
-    expect(await answerSite({ type: 'status' }, site, release)).toEqual({ isEnabled: false });
-  });
-
-  it('says why the keys have stopped', async () => {
+  it('reports why the keys stopped, including on a host toggled off', async () => {
     stubStorage({ local: { installedAt: now - 30 * DAY } });
     expect(await answerSite({ type: 'status' }, site, release)).toEqual({
       isEnabled: true,
+      stoppedReason: 'trial-ended',
+    });
+
+    stubStorage({
+      sync: { 'disabled:vinimal.fishball.app': now - DAY },
+      local: { installedAt: now - 30 * DAY },
+    });
+    expect(await answerSite({ type: 'status' }, site, release)).toEqual({
+      isEnabled: false,
       stoppedReason: 'trial-ended',
     });
   });
@@ -70,6 +72,29 @@ describe('answerSite', () => {
       { type: 'activate-licence' },
     ]) {
       expect(await answerSite(message, site, release)).toBeUndefined();
+    }
+  });
+});
+
+describe('readSiteStatus', () => {
+  it('decodes valid replies with or without a stopped reason', () => {
+    expect(readSiteStatus({ isEnabled: true })).toEqual({ isEnabled: true });
+    expect(readSiteStatus({ isEnabled: false, stoppedReason: 'expired' })).toEqual({
+      isEnabled: false,
+      stoppedReason: 'expired',
+    });
+  });
+
+  it('returns undefined for malformed replies and unknown stopped reasons', () => {
+    for (const reply of [
+      undefined,
+      null,
+      'ok',
+      {},
+      { isEnabled: 'yes' },
+      { isEnabled: true, stoppedReason: 'unknown' },
+    ]) {
+      expect(readSiteStatus(reply)).toBeUndefined();
     }
   });
 });

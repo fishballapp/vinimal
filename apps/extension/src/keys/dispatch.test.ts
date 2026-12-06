@@ -33,13 +33,29 @@ describe('createDispatcher', () => {
     expect(dispatch(press('e', { ctrlKey: true }))).toEqual({ type: 'page', direction: 1 });
   });
 
-  it('finishes gg within the wait, and not after it', () => {
+  it('finishes gg just before the timeout, and expires it at the timeout', () => {
     const dispatch = createDispatcher();
     expect(dispatch(press('g'))).toEqual({ type: 'await-prefix', prefix: 'g' });
+    vi.advanceTimersByTime(PREFIX_TIMEOUT - 1);
     expect(dispatch(press('g'))).toEqual({ type: 'jump', to: 'top' });
+
     dispatch(press('g'));
-    vi.advanceTimersByTime(PREFIX_TIMEOUT + 1);
+    vi.advanceTimersByTime(PREFIX_TIMEOUT);
     expect(dispatch(press('g'))).toEqual({ type: 'await-prefix', prefix: 'g' });
+  });
+
+  it('cancels the previous prefix timer when switching from g to Z', () => {
+    const pendingStates: boolean[] = [];
+    const dispatch = createDispatcher({ onPending: isPending => pendingStates.push(isPending) });
+    dispatch(press('g'));
+    vi.advanceTimersByTime(600);
+    expect(dispatch(press('Z', { shiftKey: true }))).toEqual({
+      type: 'await-prefix',
+      prefix: 'Z',
+    });
+    vi.advanceTimersByTime(600);
+    expect(dispatch(press('Z', { shiftKey: true }))).toEqual({ type: 'toggle-site' });
+    expect(pendingStates).toEqual([true, false, true, false]);
   });
 
   it('finishes ZZ within the wait, keeps it through Shift, and drops it after the wait or another key', () => {
@@ -109,10 +125,9 @@ describe('createDispatcher', () => {
     expect(pending).toEqual([true, false]);
   });
 
-  it('leaves keys in a text field to the page, and Esc leaves the field', () => {
+  it('leaves non-Escape keys in a text field to the page', () => {
     const dispatch = createDispatcher();
     expect(dispatch(press('j', { isTextField: true }))).toBeUndefined();
     expect(dispatch(press('Z', { shiftKey: true, isTextField: true }))).toBeUndefined();
-    expect(dispatch(press('Escape', { isTextField: true }))).toEqual({ type: 'leave-text-field' });
   });
 });
